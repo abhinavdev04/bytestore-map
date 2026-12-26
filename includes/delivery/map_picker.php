@@ -35,6 +35,12 @@
         message.textContent = 'Delivery point selected.';
     }
 
+    window.chooseDeliveryPoint = function (lat, lng) {
+        var point = L.latLng(lat, lng);
+        choose(point);
+        map.setView(point, 15);
+    };
+
     map.on('click', function (event) { choose(event.latlng); });
     if (latInput.value && lngInput.value) {
         var saved = L.latLng(+latInput.value, +lngInput.value);

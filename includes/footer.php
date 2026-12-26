@@ -58,6 +58,7 @@
     <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7.41 15.41L12 10.83l4.59 4.58L18 14l-6-6-6 6z"/></svg>
 </button>
 
+<?php if (isset($_SESSION['customer_id'])) include __DIR__ . '/side_cart.php'; ?>
 <?php include __DIR__ . '/chatbot.php'; ?>
 <?php include __DIR__ . '/modal.php'; ?>
 

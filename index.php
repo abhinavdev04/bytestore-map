@@ -2,6 +2,7 @@
 session_start();
 require 'config/config.php';
 require 'includes/functions.php';
+require 'includes/recommendation/RecommendationService.php';
 
 $page_title = 'Premium Tech Store Nepal';
 
@@ -49,7 +50,7 @@ include 'includes/header.php';
 <!-- Hero Section -->
 <section class="hero" aria-label="Featured products">
     <?php foreach ($hero_products as $i => $hp):
-        $link = isset($_SESSION['customer_id']) ? 'customer/product.php?id=' . $hp['product_id'] : 'customer/login.php';
+        $link = 'customer/product.php?id=' . (int)$hp['product_id']; // asks guests to log in, then returns here
         $hero_pricing = getProductPricing($hp);
     ?>
     <div class="hero__slide <?php echo $i === 0 ? 'active' : ''; ?>">
@@ -84,7 +85,7 @@ include 'includes/header.php';
 <section class="gif-showcase" id="gifShowcase" aria-label="Product showcase">
     <?php foreach ($gif_items as $i => $gif):
         $gif_link = !empty($gif['product_id'])
-            ? (isset($_SESSION['customer_id']) ? 'customer/product.php?id=' . (int)$gif['product_id'] : 'customer/login.php')
+            ? 'customer/product.php?id=' . (int)$gif['product_id']
             : 'customer/shop.php';
     ?>
     <a href="<?php echo e($gif_link); ?>" class="gif-showcase__slide <?php echo $i === 0 ? 'active' : ''; ?>" aria-label="View <?php echo e($gif['name']); ?>">
@@ -150,6 +151,20 @@ include 'includes/header.php';
         <div><div class="trust-badge__title">Easy Returns</div><div class="trust-badge__desc">7-day return policy</div></div>
     </div>
 </div>
+
+<!-- Recommended for the logged-in customer -->
+<?php if (isset($_SESSION['customer_id'])): $picks = (new RecommendationService($conn))->forCustomer((int)$_SESSION['customer_id']); ?>
+<?php if ($picks['products']): ?>
+<section class="section">
+    <div class="section__header">
+        <div><h2 class="section__title"><?php echo e($picks['title']); ?></h2><p class="section__subtitle">Picked from your activity on ByteStore</p></div>
+    </div>
+    <div class="product-grid">
+        <?php foreach ($picks['products'] as $product) include 'includes/product_card.php'; ?>
+    </div>
+</section>
+<?php endif; ?>
+<?php endif; ?>
 
 <!-- Categories -->
 <?php if (!empty($categories)): ?>

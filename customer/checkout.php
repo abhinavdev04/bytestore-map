@@ -125,6 +125,8 @@ if (isset($_POST['place_order']) && $_POST['payment_method'] === 'esewa') {
         }
     }
 }
+// Saved addresses from My Account, offered as a quick choice
+$saved_addresses = mysqli_fetch_all(mysqli_query($conn, "SELECT * FROM customer_address WHERE customer_id=$customer_id ORDER BY is_default DESC, address_id DESC"), MYSQLI_ASSOC);
 // Start the map at the point already picked, or else at this customer's last delivery point
 $picked = $location ?: mysqli_fetch_assoc(mysqli_query($conn, "SELECT delivery_lat AS lat, delivery_lng AS lng FROM orders
     WHERE customer_id=$customer_id AND delivery_lat IS NOT NULL ORDER BY order_id DESC LIMIT 1"));
@@ -191,6 +193,17 @@ echo renderBreadcrumbs([['label' => 'Home', 'url' => '../index.php'], ['label' =
                     <div>
                         <h3>Shipping Information</h3>
                         <form method="POST">
+                            <?php if ($saved_addresses): ?>
+                            <div class="form-group">
+                                <label for="saved-address">Use a saved address</label>
+                                <select id="saved-address">
+                                    <option value="">-- choose --</option>
+                                    <?php foreach ($saved_addresses as $a): ?>
+                                        <option data-address="<?php echo e($a['address_line'] . ', ' . $a['city']); ?>" data-phone="<?php echo e($a['phone']); ?>" data-lat="<?php echo e((string)$a['delivery_lat']); ?>" data-lng="<?php echo e((string)$a['delivery_lng']); ?>"><?php echo e($a['label'] . ': ' . $a['address_line']); ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <?php endif; ?>
                             <div class="form-group">
                                 <label>Phone Number</label>
                                 <input type="text" name="customer_phone"
@@ -231,4 +244,17 @@ echo renderBreadcrumbs([['label' => 'Home', 'url' => '../index.php'], ['label' =
         <?php endif; ?>
     </div>
 
-    <?php include '../includes/footer.php'; ?>
+    <script>
+(function () {
+    var select = document.getElementById('saved-address');
+    if (!select) { return; }
+    select.addEventListener('change', function () {
+        var data = select.options[select.selectedIndex].dataset;
+        if (!data.address) { return; }
+        select.form.elements['shipping_address'].value = data.address;
+        select.form.elements['customer_phone'].value = data.phone;
+        if (data.lat && data.lng && window.chooseDeliveryPoint) { window.chooseDeliveryPoint(+data.lat, +data.lng); }
+    });
+})();
+</script>
+<?php include '../includes/footer.php'; ?>

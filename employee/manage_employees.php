@@ -28,6 +28,7 @@ if (isset($_POST['add_employee'])) {
     $password = $_POST['employee_password'] ?? '';
     $phone    = trim($_POST['employee_phone'] ?? '');
     $shopName = trim($_POST['shop_name'] ?? '');
+    $role     = ($_POST['role'] ?? '') === 'delivery' ? 'delivery' : 'staff';
 
     if (empty($name)) {
         $error = "Employee name is required.";
@@ -60,8 +61,8 @@ if (isset($_POST['add_employee'])) {
         } else {
 
             $insertSql = "
-                INSERT INTO employee (employee_name, employee_email, employee_password, employee_phone, shop_name)
-                VALUES ('$nameEsc', '$emailEsc', '$hashedPassword', '$phoneEsc', '$shopNameEsc')
+                INSERT INTO employee (employee_name, employee_email, employee_password, employee_phone, shop_name, role)
+                VALUES ('$nameEsc', '$emailEsc', '$hashedPassword', '$phoneEsc', '$shopNameEsc', '$role')
             ";
 
             if (mysqli_query($conn, $insertSql)) {
@@ -80,6 +81,7 @@ if (isset($_POST['update_employee']) && $_SESSION['employee_id'] == 1) {
     $email    = trim($_POST['employee_email'] ?? '');
     $phone    = trim($_POST['employee_phone'] ?? '');
     $shopName = trim($_POST['shop_name'] ?? '');
+    $role     = ($_POST['role'] ?? '') === 'delivery' ? 'delivery' : 'staff';
 
     if (!preg_match($emailPattern, $email)) {
         $error = "Invalid email format!";
@@ -98,7 +100,7 @@ if (isset($_POST['update_employee']) && $_SESSION['employee_id'] == 1) {
         } else {
             $updateSql = "
                 UPDATE employee
-                SET employee_name='$nameEsc',
+                SET role='$role', employee_name='$nameEsc',
                     employee_email='$emailEsc',
                     employee_phone='$phoneEsc',
                     shop_name='$shopNameEsc'
@@ -138,7 +140,6 @@ if (isset($_GET['edit']) && $_SESSION['employee_id'] == 1) {
     }
 }
 $page_title = 'Manage Employees';
-require '../includes/functions.php';
 include '../includes/header.php';
 ?>
     
@@ -185,7 +186,14 @@ include '../includes/header.php';
                     <input type="text" name="shop_name" required>
                 </div>
             </div>
-            <button type="submit" name="add_employee" class="btn btn-success">Add Employee</button>
+            <div style="margin-bottom:10px;">
+                    <label>Role</label>
+                    <select name="role">
+                        <option value="staff">Staff</option>
+                        <option value="delivery">Delivery Person</option>
+                    </select>
+                </div>
+                <button type="submit" name="add_employee" class="btn btn-success">Add Employee</button>
         </form>
 
         <?php if ($edit_employee): ?>
@@ -211,6 +219,13 @@ include '../includes/header.php';
                         <input type="text" name="shop_name" value="<?php echo htmlspecialchars($edit_employee['shop_name']); ?>" required>
                     </div>
                 </div>
+                <div style="margin-bottom:10px;">
+                    <label>Role</label>
+                    <select name="role">
+                        <option value="staff">Staff</option>
+                        <option value="delivery" <?php echo $edit_employee['role'] === 'delivery' ? 'selected' : ''; ?>>Delivery Person</option>
+                    </select>
+                </div>
                 <button type="submit" name="update_employee" class="btn btn-success">Update Employee</button>
             </form>
         <?php endif; ?>
@@ -225,6 +240,7 @@ include '../includes/header.php';
                     <th>Email</th>
                     <th>Phone</th>
                     <th>Shop Name</th>
+                    <th>Role</th>
                     <th>Registered</th>
                     <?php 
                         if ($_SESSION['employee_id'] == 1): ?>
@@ -240,6 +256,7 @@ include '../includes/header.php';
                         <td><?php echo $employee['employee_email']; ?></td>
                         <td><?php echo $employee['employee_phone']; ?></td>
                         <td><?php echo $employee['shop_name']; ?></td>
+                        <td><?php echo $employee['role'] === 'delivery' ? 'Delivery Person' : 'Staff'; ?></td>
                         <td><?php echo date('Y-m-d', strtotime($employee['created_at'])); ?></td>
                         <?php if ($_SESSION['employee_id'] == 1): ?>
                             <td>

@@ -3,6 +3,7 @@ session_start();
 require '../config/config.php';
 require '../includes/auth.php';
 require '../includes/functions.php';
+require '../includes/recommendation/RecommendationService.php';
 
 checkCustomerLogin();
 
@@ -157,6 +158,21 @@ echo renderBreadcrumbs($breadcrumbs);
                 <input type="search" id="shop-live-search" class="form-input" placeholder="Type to filter products instantly..." value="<?php echo e($search); ?>">
             </div>
         </div>
+
+        <?php
+        // Show recommendations only on the plain shop page, not while searching or filtering
+        $filtering = array_diff(array_keys($_GET), ['sort']);
+        $picks = $filtering ? null : (new RecommendationService($conn))->forCustomer((int)$_SESSION['customer_id']);
+        ?>
+        <?php if ($picks && $picks['products']): ?>
+            <div class="card" style="margin-bottom:1.5rem;">
+                <h3 style="margin-bottom:1rem;"><?php echo e($picks['title']); ?></h3>
+                <div class="product-grid">
+                    <?php foreach ($picks['products'] as $product) include '../includes/product_card.php'; ?>
+                </div>
+            </div>
+            <h3 style="margin-bottom:1rem;">All Products</h3>
+        <?php endif; ?>
 
         <?php if ($result && mysqli_num_rows($result) > 0): ?>
             <div class="product-grid shop-live-results" id="shop-product-grid">

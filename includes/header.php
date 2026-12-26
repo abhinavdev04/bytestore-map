@@ -11,6 +11,7 @@ $is_customer = ($current_dir === 'customer');
 $is_employee = ($current_dir === 'employee');
 $is_logged_in_customer = isset($_SESSION['customer_id']);
 $is_logged_in_employee = isset($_SESSION['employee_id']);
+$is_delivery_person = $is_logged_in_employee && ($_SESSION['employee_role'] ?? '') === 'delivery';
 
 $cart_count = 0;
 $wishlist_count = 0;
@@ -80,7 +81,9 @@ $categories_nav = isset($conn) ? getCategories($conn) : [];
                 <li><a href="<?php echo e($base); ?>pages/contact.php" class="navbar__link">Contact</a></li>
             <?php endif; ?>
 
-            <?php if ($is_logged_in_employee): ?>
+            <?php if ($is_delivery_person): ?>
+                <li><a href="<?php echo e($base); ?>employee/my_deliveries.php" class="navbar__link <?php echo $current_page === 'my_deliveries.php' ? 'active' : ''; ?>">My Deliveries</a></li>
+            <?php elseif ($is_logged_in_employee): ?>
                 <li><a href="<?php echo e($base); ?>employee/dashboard.php" class="navbar__link <?php echo $current_page === 'dashboard.php' ? 'active' : ''; ?>">Dashboard</a></li>
                 <li><a href="<?php echo e($base); ?>employee/view_orders.php" class="navbar__link">Orders</a></li>
                 <li><a href="<?php echo e($base); ?>employee/delivery_route.php" class="navbar__link">Delivery Route</a></li>

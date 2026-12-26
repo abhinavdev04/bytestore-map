@@ -4,6 +4,7 @@ require '../config/config.php';
 require '../includes/auth.php';
 require '../includes/functions.php';
 require '../includes/recommendation/RecommendationService.php';
+require '../includes/delivery/location.php';
 
 checkCustomerLogin();
 
@@ -51,11 +52,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $phone = mysqli_real_escape_string($conn, trim($_POST['phone']));
         $address_line = mysqli_real_escape_string($conn, trim($_POST['address_line']));
         $city = mysqli_real_escape_string($conn, trim($_POST['city']));
-        if (validateName($full_name) && validatePhone($phone) && strlen($address_line) >= 5) {
-            mysqli_query($conn, "INSERT INTO customer_address (customer_id, label, full_name, phone, address_line, city) VALUES ($customer_id, '$label', '$full_name', '$phone', '$address_line', '$city')");
+        $point = readDeliveryLocation($_POST);
+        if ($point && validateName($full_name) && validatePhone($phone) && strlen($address_line) >= 5) {
+            mysqli_query($conn, "INSERT INTO customer_address (customer_id, label, full_name, phone, address_line, city, delivery_lat, delivery_lng) VALUES ($customer_id, '$label', '$full_name', '$phone', '$address_line', '$city', {$point['lat']}, {$point['lng']})");
             flashMessage('success', 'Address added.');
         } else {
-            flashMessage('error', 'Please fill all address fields correctly.');
+            flashMessage('error', 'Please fill all address fields and pick the point on the map.');
         }
         header('Location: account.php?page=addresses'); exit;
     }
@@ -210,6 +212,7 @@ if ($error) echo '<div class="alert alert-error">' . e($error) . '</div>';
                             <strong><?php echo e($addr['label']); ?></strong>
                             <p><?php echo e($addr['full_name']); ?> — <?php echo e($addr['phone']); ?></p>
                             <p class="text-muted"><?php echo e($addr['address_line']); ?>, <?php echo e($addr['city']); ?></p>
+                            <?php if ($addr['delivery_lat'] !== null): ?><p class="text-muted"><i class="fa-solid fa-location-dot"></i> Map point saved</p><?php endif; ?>
                             <form method="POST" style="margin-top:0.5rem;"><input type="hidden" name="address_id" value="<?php echo (int)$addr['address_id']; ?>"><button type="submit" name="delete_address" class="btn btn--sm btn--danger">Remove</button></form>
                         </div>
                     <?php endwhile; ?>
@@ -226,6 +229,7 @@ if ($error) echo '<div class="alert alert-error">' . e($error) . '</div>';
                         <div class="form-group"><label>City</label><input type="text" name="city" value="Kathmandu" required></div>
                     </div>
                     <div class="form-group"><label>Address</label><textarea name="address_line" data-validate="address" rows="2" required></textarea></div>
+                    <?php $picked = null; include '../includes/delivery/map_picker.php'; ?>
                     <button type="submit" class="btn btn--primary">Add Address</button>
                 </form>
             </div>

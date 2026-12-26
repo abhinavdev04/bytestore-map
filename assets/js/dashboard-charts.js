@@ -94,7 +94,14 @@
                 labels: data.topLabels || [],
                 datasets: [{ label: 'Units Sold', data: data.topSold || [], backgroundColor: '#10b981' }],
             },
-            options: { ...lineBarDefaults, indexAxis: 'y' },
+            options: {
+                ...lineBarDefaults,
+                indexAxis: 'y',
+                scales: {
+                    x: { type: 'linear', beginAtZero: true, ticks: { color: muted, precision: 0 }, grid: { color: grid } },
+                    y: { type: 'category', ticks: { color: muted }, grid: { color: grid } },
+                },
+            },
         });
 
         createChart(document.getElementById('chartCustomers'), {

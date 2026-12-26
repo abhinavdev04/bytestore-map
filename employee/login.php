@@ -19,7 +19,8 @@ if (isset($_POST['login'])) {
             if (password_verify($password, $row['employee_password'])) {
                 $_SESSION['employee_id'] = $row['employee_id'];
                 $_SESSION['employee_name'] = $row['employee_name'];
-                header('Location: dashboard.php');
+                $_SESSION['employee_role'] = $row['role'];
+                header('Location: ' . ($row['role'] === 'delivery' ? 'my_deliveries.php' : 'dashboard.php'));
                 exit();
             }
         }

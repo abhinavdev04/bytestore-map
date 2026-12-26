@@ -4,6 +4,7 @@ require '../config/config.php';
 require '../includes/functions.php';
 
 $error = '';
+$next = (int)($_GET['next'] ?? 0); // product to return to after login
 
 if (isset($_POST['login'])) {
     $email = trim($_POST['email'] ?? '');
@@ -19,7 +20,7 @@ if (isset($_POST['login'])) {
             if (password_verify($password, $row['customer_password'])) {
                 $_SESSION['customer_id'] = $row['customer_id'];
                 $_SESSION['customer_name'] = $row['customer_name'];
-                header('Location: shop.php');
+                header('Location: ' . ($next > 0 ? 'product.php?id=' . $next : 'shop.php'));
                 exit();
             }
         }
@@ -50,7 +51,7 @@ include '../includes/header.php';
     </form>
 
     <p style="text-align:center;margin-top:1.25rem;font-size:0.875rem;">
-        Don't have an account? <a href="register.php">Create one</a>
+        Don't have an account? <a href="register.php<?php echo $next > 0 ? '?next=' . $next : ''; ?>">Create one</a>
     </p>
 </div>
 

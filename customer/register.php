@@ -5,6 +5,7 @@ require '../includes/functions.php';
 
 $error = '';
 $success = '';
+$next = (int)($_GET['next'] ?? 0); // product to return to after registering
 
 if (isset($_POST['register'])) {
     $name = trim($_POST['name'] ?? '');
@@ -46,6 +47,14 @@ if (isset($_POST['register'])) {
         } else {
             $sql = "INSERT INTO customer (customer_name, customer_email, customer_password, customer_phone, customer_address) VALUES ('$nameEsc','$emailEsc','$hashedPassword','$phoneEsc','$addressEsc')";
             if (mysqli_query($conn, $sql)) {
+                if ($next > 0) {
+                    // Came here from a product: sign in straight away and go back to it
+                    session_regenerate_id(true);
+                    $_SESSION['customer_id'] = mysqli_insert_id($conn);
+                    $_SESSION['customer_name'] = $name;
+                    header('Location: product.php?id=' . $next);
+                    exit();
+                }
                 $success = 'Registration successful! You can now login.';
             } else {
                 $error = 'Registration failed. Please try again.';
@@ -63,7 +72,7 @@ include '../includes/header.php';
     <p class="auth-subtitle">Join ByteStore for the best tech shopping experience</p>
 
     <?php if ($error): ?><div class="alert alert-error"><?php echo e($error); ?></div><?php endif; ?>
-    <?php if ($success): ?><div class="alert alert-success"><?php echo e($success); ?> <a href="login.php">Login here</a></div><?php endif; ?>
+    <?php if ($success): ?><div class="alert alert-success"><?php echo e($success); ?> <a href="login.php<?php echo $next > 0 ? '?next=' . $next : ''; ?>">Login here</a></div><?php endif; ?>
 
     <?php if (!$success): ?>
     <form method="POST" data-validate-form>
@@ -77,7 +86,7 @@ include '../includes/header.php';
     <?php endif; ?>
 
     <p style="text-align:center;margin-top:1.25rem;font-size:0.875rem;">
-        Already have an account? <a href="login.php">Sign in</a>
+        Already have an account? <a href="login.php<?php echo $next > 0 ? '?next=' . $next : ''; ?>">Sign in</a>
     </p>
 </div>
 

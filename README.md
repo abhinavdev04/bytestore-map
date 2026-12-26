@@ -84,4 +84,3 @@ _Add homepage, shop, product page, cart, checkout, employee dashboard, and suppo
 ## License
 
 Academic / educational project — see your institution's guidelines for use and distribution.
-"# bytestore-map" 

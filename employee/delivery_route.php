@@ -3,15 +3,34 @@ session_start();
 require '../config/config.php';
 require '../includes/auth.php';
 require '../includes/functions.php';
-require '../includes/delivery/RoutePlanner.php';
 require '../includes/delivery/location.php';
-require '../includes/delivery/osrm.php';
 
 checkEmployeeLogin();
 
+// Staff gives the ticked orders to a delivery person for a chosen day
+$message = '';
+$assign_error = '';
+if (isset($_POST['assign'])) {
+    $person = (int)($_POST['delivery_person_id'] ?? 0);
+    $date = $_POST['delivery_date'] ?? '';
+    $ids = array_filter(array_map('intval', (array)($_POST['orders'] ?? [])));
+    $is_delivery = mysqli_num_rows(mysqli_query($conn, "SELECT 1 FROM employee WHERE employee_id=$person AND role='delivery'"));
+    if (!$ids || !$is_delivery || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || $date < date('Y-m-d')) {
+        $assign_error = 'Tick at least one order, choose a delivery person and a date from today onwards.';
+    } else {
+        // An already accepted delivery is not reassigned
+        mysqli_query($conn, "UPDATE orders SET delivery_person_id=$person, delivery_date='$date', delivery_response='Assigned'
+            WHERE order_id IN (" . implode(',', $ids) . ") AND order_status IN ('Pending','Processing','Shipped')
+            AND (delivery_response IS NULL OR delivery_response <> 'Accepted')");
+        $message = mysqli_affected_rows($conn) . ' order(s) assigned.';
+    }
+}
+$people = mysqli_fetch_all(mysqli_query($conn, "SELECT employee_id, employee_name FROM employee WHERE role='delivery' ORDER BY employee_name"), MYSQLI_ASSOC);
+
 $result = mysqli_query($conn, "SELECT o.order_id, o.shipping_address, o.order_status, o.payment_status,
-           o.delivery_lat, o.delivery_lng, c.customer_name
+           o.delivery_lat, o.delivery_lng, o.delivery_date, o.delivery_response, c.customer_name, d.employee_name AS delivery_name
     FROM orders o JOIN customer c ON o.customer_id = c.customer_id
+    LEFT JOIN employee d ON o.delivery_person_id = d.employee_id
     WHERE o.order_status IN ('Pending', 'Processing', 'Shipped')
     ORDER BY o.order_id");
 
@@ -32,42 +51,40 @@ $selected = isset($_GET['plan'])
     : array_slice(array_keys($orders), 0, MAX_STOPS);
 $selected = array_values(array_intersect(array_keys($orders), $selected));
 
-$route = null;
 $too_many = count($selected) > MAX_STOPS;
-if ($selected && !$too_many) {
-    $stops = [];
-    foreach ($selected as $id) {
-        $stops['#' . $id] = $orders[$id]['point'];
-    }
-    $matrix = roadMatrix(array_merge([SHOP_LOCATION], array_values($stops)));
-    $route = (new RoutePlanner(SHOP_LOCATION))->plan($stops, $matrix);
-
-    // Shop, stops in the chosen order, shop again
-    $path = [SHOP_LOCATION];
-    foreach ($route['order'] as $name) {
-        $path[] = $stops[$name];
-    }
-    $path[] = SHOP_LOCATION;
-
-    $line = $matrix ? roadShape($path) : null;
-    $map_data = [
-        'shop' => SHOP_LOCATION,
-        'stops' => array_map(fn($name) => ['name' => $name] + $stops[$name], $route['order']),
-        'line' => $line ?: array_map(fn($p) => [$p['lat'], $p['lng']], $path),
-    ];
+$points = [];
+foreach ($selected as $id) {
+    $points[$id] = $orders[$id];
 }
-
 $page_title = 'Delivery Route';
 include '../includes/header.php';
 ?>
 <div class="card">
     <h2>Kathmandu Valley Delivery Route</h2>
+    <?php if ($message): ?><div class="alert alert-success"><?php echo e($message); ?></div><?php endif; ?>
+    <?php if ($assign_error): ?><div class="alert alert-error"><?php echo e($assign_error); ?></div><?php endif; ?>
     <?php if (!$orders): ?>
         <p>There are no open orders with a delivery point.</p>
     <?php else: ?>
-    <form method="GET">
+    <form method="GET" action="delivery_route.php#route">
+        <p>Tick orders, then plan the route or assign them to a delivery person.</p>
+        <button type="submit" name="plan" value="1" class="btn btn--primary">Plan route</button>
+        <h3 style="margin-top:1rem;">Assign ticked orders</h3>
+        <?php if ($people): ?>
+            <div class="form-row">
+                <div class="form-group"><label>Delivery person</label>
+                    <select name="delivery_person_id">
+                        <?php foreach ($people as $p): ?><option value="<?php echo (int)$p['employee_id']; ?>"><?php echo e($p['employee_name']); ?></option><?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="form-group"><label>Delivery date</label><input type="date" name="delivery_date" value="<?php echo date('Y-m-d'); ?>" min="<?php echo date('Y-m-d'); ?>"></div>
+            </div>
+            <button type="submit" name="assign" value="1" class="btn btn--outline" formmethod="post" formaction="delivery_route.php">Assign to delivery person</button>
+        <?php else: ?>
+            <p class="text-muted">Add a delivery person under Manage Employees first.</p>
+        <?php endif; ?>
         <table>
-            <thead><tr><th>Include</th><th>Order</th><th>Customer</th><th>Address</th><th>Status</th><th>Payment</th></tr></thead>
+            <thead><tr><th>Include</th><th>Order</th><th>Customer</th><th>Address</th><th>Status</th><th>Payment</th><th>Delivery</th></tr></thead>
             <tbody>
             <?php foreach ($orders as $id => $o): ?>
                 <tr>
@@ -77,59 +94,20 @@ include '../includes/header.php';
                     <td><?php echo e($o['shipping_address']); ?></td>
                     <td><?php echo e($o['order_status']); ?></td>
                     <td><?php echo e($o['payment_status']); ?></td>
+                    <td><?php echo $o['delivery_response'] ? e($o['delivery_response'] . ($o['delivery_name'] ? ': ' . $o['delivery_name'] : '') . ', ' . $o['delivery_date']) : 'Not assigned'; ?></td>
                 </tr>
             <?php endforeach; ?>
             </tbody>
         </table>
-        <button type="submit" name="plan" value="1" class="btn btn--primary">Plan route</button>
+
     </form>
     <?php endif; ?>
 </div>
 
 <?php if ($too_many): ?>
 <div class="card"><div class="alert alert-error">Select at most <?php echo MAX_STOPS; ?> orders for one round.</div></div>
-<?php elseif ($route): ?>
-<div class="card">
-    <h3>Suggested route</h3>
-    <?php if (!$matrix): ?>
-        <div class="alert alert-error">Road distances are unavailable, so this route uses straight-line distances.</div>
-    <?php endif; ?>
-    <p>
-        <strong><?php echo $matrix ? 'Road distance' : 'Straight-line distance'; ?>:</strong>
-        <?php echo number_format($route['distance'], 1); ?> km
-    </p>
-    <p class="text-muted"><?php echo $route['method'] === 'exact'
-        ? 'Method: exact search (shortest order for these distances).'
-        : 'Method: nearest neighbour + 2-opt (a good order, not guaranteed to be the shortest).'; ?>
-        Traffic is not considered.</p>
-    <link rel="stylesheet" href="../assets/vendor/leaflet/leaflet.css">
-    <div id="route-map" style="height:460px; border-radius:8px;"></div>
-    <ol start="0">
-        <li>Start at the shop</li>
-        <?php foreach ($route['order'] as $name): $o = $orders[(int)substr($name, 1)]; ?>
-            <li><?php echo e($name . ' ' . $o['customer_name'] . ', ' . $o['shipping_address']); ?></li>
-        <?php endforeach; ?>
-        <li>Return to the shop</li>
-    </ol>
-</div>
-<script src="../assets/vendor/leaflet/leaflet.js"></script>
-<script>
-(function () {
-    var data = <?php echo json_encode($map_data, JSON_HEX_TAG | JSON_HEX_AMP); ?>;
-    var map = L.map('route-map');
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-    }).addTo(map);
-    var line = L.polyline(data.line, { weight: 4 }).addTo(map);
-    map.fitBounds(line.getBounds(), { padding: [30, 30] });
-    L.circleMarker(data.shop, { radius: 10, color: '#c0392b', fillOpacity: 0.9 }).addTo(map)
-        .bindTooltip('Shop', { permanent: true });
-    data.stops.forEach(function (stop, i) {
-        L.marker(stop).addTo(map).bindTooltip((i + 1) + '. ' + stop.name, { permanent: true });
-    });
-})();
-</script>
+<?php elseif ($points): ?>
+<?php include '../includes/delivery/route_view.php'; ?>
 <?php elseif ($orders): ?>
 <div class="card"><p>Select at least one order.</p></div>
 <?php endif; ?>
